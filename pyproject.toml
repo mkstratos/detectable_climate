@@ -65,6 +65,7 @@ dependencies = [
     "cftime",
     "dask",
     "nco",
+    "netcdf4",
     "nc-time-axis",
     "hvplot",
     "bokeh",
@@ -76,7 +77,7 @@ dependencies = [
 dynamic = ["version"]
 
 [project.optional-dependencies]
-dev = ["ruff", "black", "pylint", "isort", "pytest", "pre-commit>=4.3.0"]
+dev = ["ruff", "black", "pylint", "isort", "pytest", "pre-commit"]
 
 [project.urls]
 Homepage = "https://github.com/mkstratos/detectable_climate"
@@ -96,3 +97,16 @@ intersphinx = "https://docs.python.org/3/objects.inv"
 theme = "readthedocs"
 privacy = ["PRIVATE:**.__*__", "PUBLIC:**.__init__"]
 add-package = ["./detclim"]
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[tool.pixi.pypi-dependencies]
+detclim = { path = ".", editable = true }
+
+[tool.pixi.environments]
+default = { solve-group = "default" }
+dev = { features = ["dev"], solve-group = "dev" }
+
+[tool.pixi.tasks]

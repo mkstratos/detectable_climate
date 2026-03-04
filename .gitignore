@@ -130,6 +130,14 @@ dmypy.json
 
 # Run directories
 run_scripts/*F2010*
+run_scripts/*DTESTM*
+run_scripts/*GMPAS*
 
 # SLURM logs
 slurm-*.out
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+
+# netCDF files
+*.nc
