@@ -2,9 +2,9 @@
 
 #SBATCH --job-name=bootstrap
 #SBATCH --account=e3sm
-#SBATCH --partition=compute
+#SBATCH --partition=debug
 #SBATCH --nodes=1
-#SBATCH --time=03:00:00
+#SBATCH --time=01:00:00
 
 # Setup My Environment
 source /soft/anaconda3/2020.11/etc/profile.d/conda.sh
@@ -12,6 +12,7 @@ conda activate detclim_new
 RUNLEN=1year
 CASEA=ctl
 NITER=1000
+ROLLING=0
 
 # Call this script with (e.g. ) GRP=clubb sbatch batch_bootstrap_chrys.sbatch
 # to perform all bootstraps for the CLUBB parameter sweep
@@ -27,7 +28,8 @@ else
 fi
 fi
 
-for tsize in 15 20 25 30 35 40 45 50 55 60
+# for tsize in 15 20 25 30 35 40 45 50 55 60
+for tsize in 30
 do
     for CASEB in ${CASES[@]}
     do
@@ -38,7 +40,7 @@ do
             --runlen ${RUNLEN} \
             --iter ${NITER} \
             --nodes 1 \
-            --rolling 12 \
+            --rolling ${ROLLING} \
             --esize ${tsize}
 
         # Do the control test for finding false discovery rate
@@ -48,7 +50,7 @@ do
             --runlen ${RUNLEN} \
             --iter ${NITER} \
             --nodes 1 \
-            --rolling 12 \
+            --rolling ${ROLLING} \
             --esize ${tsize} \
             --ctl
         if [ ${CASEA} != ${CASEB} ]; then
@@ -60,7 +62,7 @@ do
                 --runlen ${RUNLEN} \
                 --iter ${NITER} \
                 --nodes 1 \
-                --rolling 12 \
+                --rolling ${ROLLING} \
                 --esize ${tsize}
         fi
     done
