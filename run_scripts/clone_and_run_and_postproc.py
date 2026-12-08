@@ -6,13 +6,15 @@ import argparse
 import datetime as dt
 import json
 import os
-import subprocess as sp
 from pathlib import Path
+
+from create_run_mpassi import INIT_FILE_NAME, setup_ics
 
 PARAM_DEFAULTS = {
     "effgw_oro": 0.375,
     "clubb_c1": 2.4,
     "zmconv_c0": 0.0020,
+    "config_ice_ocean_drag_coefficient": 0.00536,
 }
 
 
@@ -25,7 +27,7 @@ def cl_args():
         "--param_name",
         default="effgw_oro",
         help=(
-            f"Parameter to modify in user_nl_eam_*, currently "
+            f"Parameter to modify in user_nl_[model_component]_*, currently "
             f"available are: {', '.join(PARAM_DEFAULTS.keys())}"
         ),
     )
@@ -41,12 +43,15 @@ def cl_args():
 def main(args):
     """Setup runs."""
     mach = "chrys"
-    model_branch = "maint-2.0"
+    model_component = "mpassi"
+    model_branch = "maint-3.1"
+    ninst = 30
     scratch_dir = Path("/lcrc/group/e3sm/ac.mkelleher/scratch")
     script_dir = Path(
         os.environ["HOME"], "baseline", model_branch, "E3SM", "cime", "scripts"
     )
-    base_case = "20230321.F2010.ne4_oQU240.dtcl_pertlim_1e-10_n0120"
+    # base_case = "20230321.F2010.ne4_oQU240.dtcl_pertlim_1e-10_n0120"
+    base_case = "2026-05-27.GMPAS-NYF.T62_oQU240.dtcl_ctl_maint-3.1_n0030"
 
     run_len = "1year"
     param_name = args.param_name
@@ -68,14 +73,14 @@ def main(args):
 
     new_case = (
         f"{dt.datetime.now().strftime('%Y%m%d')}.{cset}.{res}."
-        f"dtcl_{param_name}_{param_str}_n0120"
+        f"dtcl_{param_name}_{param_str}_n0030"
     )
 
     # Add this new case to the json database
-    cases = json.load(open("../case_db.json", "r"))
+    cases = json.load(open("../detclim/bootstrap_data/case_db.json", "r"))
     cases[run_len][short_name] = new_case
     print(f"ADDING {run_len}, {short_name} = \n\t{new_case} to case_db.json")
-    with open("../case_db.json", "w") as _fo:
+    with open("../detclim/bootstrap_data/case_db.json", "w") as _fo:
         _fo.write(json.dumps(cases))
 
     os.system(
@@ -86,7 +91,7 @@ def main(args):
         "--keepexe"
     )
 
-    nl_files = Path(new_case).glob("user_nl_eam_*")
+    nl_files = Path(new_case).glob(f"user_nl_{model_component}_*")
     for _nl_file in nl_files:
         with open(_nl_file, "a", encoding="utf-8") as _nlh:
             if param_name in ["zmconv_c0"]:
@@ -95,37 +100,49 @@ def main(args):
             else:
                 _nlh.write(f"{param_name} = {param_val:.08f}\n")
 
-    print(f"SUBMITTING CASE FROM: {Path(new_case).resolve()}")
-    submit_result = sp.check_output(
-        ["./case.submit"],
-        stderr=sp.STDOUT,
-        shell=True,
-        cwd=Path(new_case).resolve(),
-    )
-    print(submit_result.decode())
+    if model_component in ["mpassi", "mpaso"]:
+        data_root = Path(scratch_dir, "initial_conditions")
+        init_file_path = Path(data_root, INIT_FILE_NAME)
+        setup_ics(
+            new_case,
+            ninst,
+            Path(new_case, "run"),
+            init_file_path,
+            ptb_val=1e-10,
+            component="mpaso",
+        )
 
-    job_id = int(
-        [_line for _line in submit_result.decode().split("\n") if "job id" in _line][
-            0
-        ].split()[-1]
-    )
+    # print(f"SUBMITTING CASE FROM: {Path(new_case).resolve()}")
+    # submit_result = sp.check_output(
+    #     ["./case.submit"],
+    #     stderr=sp.STDOUT,
+    #     shell=True,
+    #     cwd=Path(new_case).resolve(),
+    # )
+    # print(submit_result.decode())
 
-    res = sp.check_output(
-        f"CASE={new_case} sbatch --dependency=afterok:{job_id} post_proc.sbatch",
-        shell=True,
-        stderr=sp.STDOUT,
-    )
-    post_proc_job = int(res.decode().split()[-1])
+    # job_id = int(
+    #     [_line for _line in submit_result.decode().split("\n") if "job id" in _line][
+    #         0
+    #     ].split()[-1]
+    # )
 
-    _ = sp.check_output(
-        (
-            f"CASEA=ctl CASEB={short_name} RUNLEN={run_len} "
-            f"sbatch --dependency=afterok:{post_proc_job} batch_bootstrap_{mach}.sbatch"
-        ),
-        shell=True,
-        cwd=Path("../").resolve(),
-        stderr=sp.STDOUT,
-    )
+    # res = sp.check_output(
+    #     f"CASE={new_case} sbatch --dependency=afterok:{job_id} post_proc.sbatch",
+    #     shell=True,
+    #     stderr=sp.STDOUT,
+    # )
+    # post_proc_job = int(res.decode().split()[-1])
+
+    # _ = sp.check_output(
+    #     (
+    #         f"CASEA=ctl CASEB={short_name} RUNLEN={run_len} "
+    #         f"sbatch --dependency=afterok:{post_proc_job} batch_bootstrap_{mach}.sbatch"
+    #     ),
+    #     shell=True,
+    #     cwd=Path("../").resolve(),
+    #     stderr=sp.STDOUT,
+    # )
 
 
 if __name__ == "__main__":

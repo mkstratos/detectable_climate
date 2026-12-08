@@ -110,3 +110,6 @@ default = { solve-group = "default" }
 dev = { features = ["dev"], solve-group = "dev" }
 
 [tool.pixi.tasks]
+
+[tool.pixi.dependencies]
+nco = ">=5.3.7,<6"

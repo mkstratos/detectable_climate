@@ -7,10 +7,12 @@ import sys
 from pathlib import Path
 
 COMPONENT_NAMES = ["ATM", "CPL", "OCN", "WAV", "GLC", "ICE", "ROF", "LND", "ESP", "IAC"]
-"ATMCPLOCNWAVGLCICEROFLNDESPIAC"
 # INIT_COND_FILE_TEMPLATE = "20210915.v2.ne4_oQU240.F2010.{}.{}.0003-{:02d}-01-00000.nc"
 # 20231002.F2010.ne4_oQU240_init.elm.h0.0002-07.nc
-INIT_COND_FILE_TEMPLATE = "20231002.F2010.ne4_oQU240_init.{}.{}.0003-{:02d}-01-00000.nc"
+# INIT_COND_FILE_TEMPLATE = "20231002.F2010.ne4_oQU240_init.{}.{}.0003-{:02d}-01-00000.nc"
+INIT_COND_FILE_TEMPLATE = (
+    "20240305.v3p0p0.F2010.ne4pg2_oQU480.chrysalis.{}.{}.0003-{:02d}-01-00000.nc"
+)
 
 
 def set_tasks(ninst, case_dir):
@@ -47,7 +49,7 @@ def compute_run_wc(nmonths, spmd=8, wiggle=1.1):
 def main(build_case=False, run_case=False):
     model_component = "eam"
     stop_option = "nmonths"
-    total_sim = 14  # stop_options
+    total_sim = 1  # stop_options
     n_resub = 0
 
     if n_resub != 0:
@@ -59,16 +61,17 @@ def main(build_case=False, run_case=False):
     output_vars = json.load(open("new_vars.json", "r"))
     # Surround variable names in single quotes (e.g. T -> 'T')
     output_vars = [f"'{_var}'" for _var in output_vars["default"]]
+    output_root = Path("/lcrc/group/e3sm/ac.mkelleher/scratch/chrys/mvk-short")
 
     ninst = 30
     compset = "F2010"
-    grid = "ne4_oQU240"
+    grid = "ne4pg2_oQU480"
     mach = "chrysalis"
     # mach = "anvil"
-    nhtfrq = None
+    nhtfrq = 1
     compiler = "intel"
-    today = dt.datetime.now().strftime("%Y%m%d")
-    branch = "maint-2.0"
+    today = dt.datetime.now().strftime("%Y-%m-%d")
+    branch = "maint-3.2"
     # branch = "master"
     plim = 1e-10
 
@@ -81,12 +84,11 @@ def main(build_case=False, run_case=False):
     param_val = 0.37875
     # param_str = f"{param_val:.04f}".replace(".", "p")
     # case = f"{today}.{compset}.{grid}.dtcl_{param_name}_{param_str}_n{ninst:04d}"
-    case = f"{today}.{compset}.{grid}.dtcl_{param_name}_{branch}_n{ninst:04d}"
+    case = f"{today}.{compset}.{grid}.mvks_{param_name}_{branch}_n{ninst:04d}"
     # case = f"{today}.{compset}.{grid}.dtcl_zmconv_c0_{zmconv_str}_n{ninst:04d}"
     # case = f"{today}.{compset}.{grid}.dtcl_pertlim_{plim}_n{ninst:04d}"
     print(f"{'#' * 40}\nCREATING CASE:\n{case}\n{'#' * 40}")
 
-    case_dir = Path(os.environ["HOME"], "e3sm_scripts", case)
     case_dir = Path(os.getcwd(), case)
     cime_scripts_dir = Path(
         os.environ["HOME"], "baseline", branch, "E3SM", "cime", "scripts"
@@ -97,11 +99,12 @@ def main(build_case=False, run_case=False):
         str(Path(cime_scripts_dir, "create_newcase")),
         f"--compset {compset}",
         f"--res {grid}",
-        "--walltime 02:00:00",
+        "--walltime 00:30:00",
         f"--case {case}",
         f"--machine {mach}",
         f"--ninst {ninst}",
         f"--compiler {compiler}",
+        f"--output-root {output_root}",
     ]
 
     print(f"{'*' * 20}CREATING CASE{'*' * 20}")
@@ -109,14 +112,9 @@ def main(build_case=False, run_case=False):
     os.system(" ".join(create_script))
     os.chdir(case_dir)
 
-    # data_root = Path("/lcrc/group/e3sm/data/inputdata")
-    # csmdata_atm = Path(data_root, "atm/cam/inic/homme/ne4_v2_init")
-    # csmdata_lnd = Path(data_root, "lnd/clm2/initdata/ne4_oQU240_v2_init")
-    data_root = Path(
-        "/lcrc/group/e3sm/ac.mkelleher/scratch/chrys/20231002.F2010.ne4_oQU240_init"
-    )
-    csmdata_atm = Path(data_root, "run")
-    csmdata_lnd = Path(data_root, "run")
+    data_root = Path("/lcrc/group/e3sm/data/inputdata")
+    csmdata_atm = Path(data_root, "atm/cam/inic/homme/ne4pg2_v3_init")
+    csmdata_lnd = Path(data_root, "lnd/clm2/initdata/ne4pg2_v3_init")
 
     # Generate user namelists to modify parameters for each ensemble member
     for iinst in range(1, ninst + 1):
@@ -170,7 +168,7 @@ def main(build_case=False, run_case=False):
 
     os.system(f"./xmlchange STOP_N={sim_length}")
     os.system(f"./xmlchange STOP_OPTION={stop_option}")
-    os.system("./xmlchange REST_N=7")
+    os.system("./xmlchange REST_N=1")
     os.system("./xmlchange REST_OPTION=nmonths")
     os.system("./xmlquery GMAKE_J")
     os.system("./xmlchange GMAKE_J=64")
@@ -190,4 +188,4 @@ def main(build_case=False, run_case=False):
 
 
 if __name__ == "__main__":
-    main(True, False)
+    main(True, True)
